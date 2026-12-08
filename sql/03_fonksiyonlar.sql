@@ -11,8 +11,9 @@
 --
 -- FONKSİYON ile YORDAM farkı (Notlar s. 112):
 --   * Fonksiyon SELECT ile çağrılır, değer ya da tablo döndürür.
---   * Yordam CALL ile çağrılır, RETURN ile değer döndürmez ve içinde
---     COMMIT / ROLLBACK yapılabilir.
+--   * Yordam CALL ile çağrılır, RETURN ile değer döndürmez ve (fonksiyondan
+--     farklı olarak) içinde COMMIT / ROLLBACK yapılabilir. "eslestir" bu
+--     imkânı bilerek KULLANMAZ; nedeni yordamın açıklamasındadır.
 --
 -- Adlandırma: Fonksiyon/yordam adları çift tırnaklı camelCase (tablolar gibi).
 --   Parametreler "p_" ile, yerel değişkenler "v_" ile başlar ve tırnaksız
@@ -189,7 +190,8 @@ LANGUAGE plpgsql;
 -- Amaç      : KABUL edilmiş bir başvuruyu seçilen mentorla eşleştirir:
 --               (1) Eslesme satırı ekler,
 --               (2) başvurunun durumunu 'Eşleşti' yapar.
---             İki adım ya birlikte olur ya hiç olmaz (tek işlem).
+--             İki adım ya birlikte olur ya hiç olmaz: ikisi de çağıranın işlemi
+--             içinde çalışır; ikincisi hata verirse birincisi de geri alınır.
 -- Parametre : p_basvuruno, p_mentorno
 -- Örnek     : CALL "eslestir"(14, 4);      -- Osman'ı Burak'la eşleştir
 -- Beklenen  : Eslesme'ye (19, 4, dönem 2, 'Aktif', 0 görüşme) satırı eklenir;
@@ -200,11 +202,12 @@ LANGUAGE plpgsql;
 --             tetikleyici ve kısıtlar (T1, UNIQUE, CHECK) hatayı verir.
 -- İş kuralı : İK-31 (eşleştirme tek işlemde), İK-21 (başvuru durum akışı:
 --             Beklemede -> Kabul -> Eşleşti).
--- Fonksiyondan farkı: CALL ile çağrılır, değer döndürmez, içinde COMMIT var.
--- Uygulama notu: İçinde COMMIT olduğu için yordam, BEGIN ile açılmış bir
---             işlemin içinden çağrılırsa "invalid transaction termination"
---             hatası verir (denendi). Bu yüzden psycopg bağlantısı
---             autocommit=True ile açılmalı (ders dışı, bkz. A3).
+-- Fonksiyondan farkı: CALL ile çağrılır, değer döndürmez.
+-- COMMIT neden yok: Yordamın içinde COMMIT olsaydı, BEGIN ile açılmış bir
+--             işlemin içinden çağrıldığında "invalid transaction termination"
+--             hatası verirdi (denendi: Valentina ve psycopg betikleri/sorguları
+--             işlemin içinde çalıştırır). COMMIT'i çağıran taraf yapar; iki
+--             adımın birlikteliği (atomiklik) yine korunur.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE "eslestir"(p_basvuruno INTEGER, p_mentorno INTEGER)
 LANGUAGE plpgsql
@@ -245,8 +248,7 @@ BEGIN
        SET "durum" = 'Eşleşti'
      WHERE "basvuruNo" = p_basvuruno;
 
-    -- İşlemi kalıcı yap. Yordamlarda COMMIT mümkündür, fonksiyonlarda değildir.
-    COMMIT;
+    -- COMMIT bilerek yok: işlemi çağıran taraf bitirir (açıklama yukarıda).
 END;
 $$;
 
