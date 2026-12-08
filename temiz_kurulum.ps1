@@ -22,7 +22,8 @@ param(
 )
 
 Set-Location $PSScriptRoot            # sql\ klasörü bu dosyanın yanında aranır
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8                # konsol UTF-8: testlerin Türkçe çıktısı bozulmasın
+chcp 65001 | Out-Null                 # konsol UTF-8: testlerin Türkçe çıktısı bozulmasın
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }   # PowerShell psql çıktısını da UTF-8 okusun (chcp tek başına yetmedi)
 $env:PGCLIENTENCODING = "UTF8"        # psql istemci kodlaması (01'deki SET ile aynı amaç)
 $env:PGOPTIONS = "-c client_min_messages=warning"   # NOTICE bilgilerini gizle; ERROR yine görünür
 
