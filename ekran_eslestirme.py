@@ -92,11 +92,24 @@ def goster():
         tum_mentorlar = st.checkbox("Uygunluğa bakmadan tüm mentörleri göster "
                                     "(kapasite doluysa T1 hata verir)", key="es_hepsi")
         if tum_mentorlar:
+            # Süzme YOK: öğrencinin kendisi dışında bütün mentorlar listelenir. Ortak alan ve
+            # boş kapasite yine hesaplanır (uygunMentorlar ile aynı sayım), böylece kimin
+            # dolu olduğu tabloda görülür. Üç %s sırayla: öğrenci (ortak alan),
+            # dönem (aktif eşleşme sayısı), öğrenci (kendisini hariç tut).
             mentorlar = db.sorgula("""
                 SELECT m."kisiNo" AS "mentorNo", k."adi" || ' ' || k."soyadi" AS "adSoyad",
-                       m."unvan", NULL::BIGINT AS "ortakAlanSayisi", NULL::INTEGER AS "bosKapasite"
+                       m."unvan",
+                       -- ortak alan: mentorun uzmanlık alanlarından öğrencinin ilgi alanlarıyla eşleşenler
+                       (SELECT COUNT(*) FROM "MentorAlan" ma
+                          JOIN "OgrenciAlan" oa ON oa."alanNo" = ma."alanNo"
+                         WHERE ma."mentorNo" = m."kisiNo" AND oa."ogrenciNo" = %s) AS "ortakAlanSayisi",
+                       -- boş kapasite: kapasite - bu dönemdeki AKTİF eşleşme sayısı (T1'deki sayımla aynı)
+                       m."kapasite" - (SELECT COUNT(*) FROM "Eslesme" e
+                                        WHERE e."mentorNo" = m."kisiNo" AND e."donemNo" = %s
+                                          AND e."durum" = 'Aktif') AS "bosKapasite"
                   FROM "Mentor" m JOIN "Kisi" k ON k."kisiNo" = m."kisiNo"
-                 WHERE m."kisiNo" <> %s ORDER BY k."soyadi" """, (secili["ogrenciNo"],))
+                 WHERE m."kisiNo" <> %s ORDER BY k."soyadi" """,
+                (secili["ogrenciNo"], donem, secili["ogrenciNo"]))
         else:
             st.caption("Veritabanı nesnesi: uygunMentorlar() fonksiyonu (ortak alan + boş kapasite).")
             mentorlar = db.sorgula('SELECT * FROM "uygunMentorlar"(%s, %s)', (secili["ogrenciNo"], donem))
