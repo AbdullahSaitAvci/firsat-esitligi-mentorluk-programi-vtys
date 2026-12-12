@@ -65,6 +65,13 @@ def mesaj_koy(metin):
 
 
 def mesaj_goster():
+    """Saklanan başarı mesajını gösterir.
+    ÖNEMLİ: st.empty() her çalıştırmada, mesaj olsun olmasın, sayfada AYNI yerde
+    tek bir öğe oluşturur. Mesaj olduğu çalıştırmada st.success'i doğrudan
+    eklersek sekmelerin üstündeki öğe sayısı değişir; Streamlit sekmeleri yeni
+    öğe sanıp ilk sekmeye döner ve alttaki hata mesajı görünmez olurdu
+    (ör. başarılı eklemeden hemen sonra aynı e-postayı tekrar eklemek)."""
+    yer = st.empty()
     metin = st.session_state.pop("_mesaj", None)
     if metin:
-        st.success(metin)
+        yer.success(metin)
